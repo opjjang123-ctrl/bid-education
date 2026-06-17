@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>뽀모도로 타이머</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: #1a1a2e;
+    color: #eee;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+  }
+
+  h1 {
+    font-size: 1.4rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #e94560;
+    margin-bottom: 2rem;
+  }
+
+  .mode-tabs {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 2.5rem;
+  }
+
+  .mode-tab {
+    padding: 0.4rem 1.1rem;
+    border-radius: 20px;
+    border: 2px solid transparent;
+    background: transparent;
+    color: #aaa;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: all 0.2s;
+  }
+
+  .mode-tab.active {
+    border-color: #e94560;
+    color: #e94560;
+    background: rgba(233,69,96,0.1);
+  }
+
+  .timer-ring {
+    position: relative;
+    width: 260px;
+    height: 260px;
+    margin-bottom: 2rem;
+  }
+
+  .timer-ring svg {
+    transform: rotate(-90deg);
+  }
+
+  .ring-bg { fill: none; stroke: #16213e; stroke-width: 12; }
+  .ring-fg { fill: none; stroke: #e94560; stroke-width: 12; stroke-linecap: round; transition: stroke-dashoffset 1s linear, stroke 0.5s; }
+
+  .ring-fg.break { stroke: #0f3460; }
+  .ring-fg.short-break { stroke: #533483; }
+
+  .timer-center {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+  }
+
+  .time-display {
+    font-size: 3.8rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    line-height: 1;
+  }
+
+  .time-label {
+    font-size: 0.8rem;
+    color: #888;
+    margin-top: 0.3rem;
+    letter-spacing: 0.1em;
+  }
+
+  .controls {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 2.5rem;
+  }
+
+  .btn {
+    padding: 0.75rem 2rem;
+    border-radius: 30px;
+    border: none;
+    cursor: pointer;
+    font-size: 1rem;
+    font-weight: 600;
+    transition: all 0.2s;
+  }
+
+  .btn-primary {
+    background: #e94560;
+    color: #fff;
+    min-width: 120px;
+  }
+
+  .btn-primary:hover { background: #c73652; transform: scale(1.03); }
+
+  .btn-secondary {
+    background: transparent;
+    border: 2px solid #444;
+    color: #aaa;
+  }
+
+  .btn-secondary:hover { border-color: #888; color: #eee; }
+
+  .sessions {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .session-dot {
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: #222;
+    border: 2px solid #444;
+    transition: all 0.3s;
+  }
+
+  .session-dot.done { background: #e94560; border-color: #e94560; }
+
+  .stats {
+    font-size: 0.8rem;
+    color: #666;
+    text-align: center;
+    line-height: 1.8;
+  }
+
+  .stats span { color: #aaa; }
+
+  .toast {
+    position: fixed;
+    bottom: 2rem;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: #e94560;
+    color: #fff;
+    padding: 0.75rem 1.5rem;
+    border-radius: 30px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    transition: transform 0.4s ease;
+    pointer-events: none;
+  }
+
+  .toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<h1>🍅 뽀모도로</h1>
+
+<div class="mode-tabs">
+  <button class="mode-tab active" data-mode="focus" data-minutes="25">집중</button>
+  <button class="mode-tab" data-mode="short" data-minutes="5">짧은 휴식</button>
+  <button class="mode-tab" data-mode="long" data-minutes="15">긴 휴식</button>
+</div>
+
+<div class="timer-ring">
+  <svg width="260" height="260" viewBox="0 0 260 260">
+    <circle class="ring-bg" cx="130" cy="130" r="114"/>
+    <circle class="ring-fg" id="ring" cx="130" cy="130" r="114"/>
+  </svg>
+  <div class="timer-center">
+    <div class="time-display" id="timeDisplay">25:00</div>
+    <div class="time-label" id="timeLabel">집중 시간</div>
+  </div>
+</div>
+
+<div class="controls">
+  <button class="btn btn-secondary" id="resetBtn" title="리셋">↺</button>
+  <button class="btn btn-primary" id="startBtn">시작</button>
+  <button class="btn btn-secondary" id="skipBtn" title="건너뛰기">⏭</button>
+</div>
+
+<div class="sessions" id="sessions">
+  <div class="session-dot"></div>
+  <div class="session-dot"></div>
+  <div class="session-dot"></div>
+  <div class="session-dot"></div>
+</div>
+
+<div class="stats">
+  오늘 완료한 세션: <span id="totalSessions">0</span>개<br>
+  총 집중 시간: <span id="totalMinutes">0</span>분
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const CIRCUMFERENCE = 2 * Math.PI * 114;
+const ring = document.getElementById('ring');
+ring.style.strokeDasharray = CIRCUMFERENCE;
+ring.style.strokeDashoffset = 0;
+
+let totalSeconds = 25 * 60;
+let remaining = totalSeconds;
+let running = false;
+let interval = null;
+let currentMode = 'focus';
+let completedSessions = 0;
+let totalFocusMinutes = 0;
+let sessionInCycle = 0;
+
+const modes = {
+  focus:  { minutes: 25, label: '집중 시간', ringClass: '' },
+  short:  { minutes: 5,  label: '짧은 휴식', ringClass: 'short-break' },
+  long:   { minutes: 15, label: '긴 휴식',   ringClass: 'break' },
+};
+
+function setMode(mode) {
+  currentMode = mode;
+  const m = modes[mode];
+  totalSeconds = m.minutes * 60;
+  remaining = totalSeconds;
+  document.getElementById('timeLabel').textContent = m.label;
+  ring.className = 'ring-fg ' + m.ringClass;
+  document.querySelectorAll('.mode-tab').forEach(t => t.classList.toggle('active', t.dataset.mode === mode));
+  updateDisplay();
+  updateRing();
+  stopTimer();
+  document.getElementById('startBtn').textContent = '시작';
+}
+
+function updateDisplay() {
+  const m = String(Math.floor(remaining / 60)).padStart(2, '0');
+  const s = String(remaining % 60).padStart(2, '0');
+  document.getElementById('timeDisplay').textContent = `${m}:${s}`;
+  document.title = `${m}:${s} 🍅 뽀모도로`;
+}
+
+function updateRing() {
+  const progress = remaining / totalSeconds;
+  ring.style.strokeDashoffset = CIRCUMFERENCE * (1 - progress);
+}
+
+function startTimer() {
+  running = true;
+  document.getElementById('startBtn').textContent = '일시정지';
+  interval = setInterval(() => {
+    remaining--;
+    updateDisplay();
+    updateRing();
+    if (remaining <= 0) {
+      clearInterval(interval);
+      running = false;
+      onComplete();
+    }
+  }, 1000);
+}
+
+function stopTimer() {
+  clearInterval(interval);
+  running = false;
+}
+
+function onComplete() {
+  if (currentMode === 'focus') {
+    completedSessions++;
+    sessionInCycle++;
+    totalFocusMinutes += modes.focus.minutes;
+    document.getElementById('totalSessions').textContent = completedSessions;
+    document.getElementById('totalMinutes').textContent = totalFocusMinutes;
+    updateSessionDots();
+    playBeep(880, 0.3, 0.4);
+    showToast('🎉 집중 완료! 휴식을 취하세요.');
+    setTimeout(() => setMode(sessionInCycle % 4 === 0 ? 'long' : 'short'), 1000);
+  } else {
+    playBeep(440, 0.2, 0.4);
+    showToast('💪 다시 집중해봐요!');
+    setTimeout(() => setMode('focus'), 1000);
+  }
+  document.getElementById('startBtn').textContent = '시작';
+}
+
+function updateSessionDots() {
+  const dots = document.querySelectorAll('.session-dot');
+  dots.forEach((d, i) => d.classList.toggle('done', i < sessionInCycle % 4 || (sessionInCycle % 4 === 0 && sessionInCycle > 0 && i === 3)));
+  if (sessionInCycle % 4 === 0 && sessionInCycle > 0) {
+    setTimeout(() => dots.forEach(d => d.classList.remove('done')), 2000);
+  }
+}
+
+function playBeep(freq, vol, dur) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.frequency.value = freq;
+    osc.type = 'sine';
+    gain.gain.setValueAtTime(vol, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    osc.start(); osc.stop(ctx.currentTime + dur);
+  } catch(e) {}
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+document.getElementById('startBtn').addEventListener('click', () => {
+  if (running) stopTimer(), document.getElementById('startBtn').textContent = '재개';
+  else startTimer();
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  stopTimer();
+  remaining = totalSeconds;
+  updateDisplay();
+  updateRing();
+  document.getElementById('startBtn').textContent = '시작';
+});
+
+document.getElementById('skipBtn').addEventListener('click', () => {
+  stopTimer();
+  onComplete();
+});
+
+document.querySelectorAll('.mode-tab').forEach(tab => {
+  tab.addEventListener('click', () => setMode(tab.dataset.mode));
+});
+
+updateDisplay();
+updateRing();
+</script>
+</body>
+</html>
